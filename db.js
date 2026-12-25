@@ -12,7 +12,9 @@ function open(name) {
       "pragma trusted_schema=off;pragma query_only=on;pragma cache_size=-8192",
     );
     const info = JSON.parse(d.selectValue("select info from library"));
-    d.exec("select id from search where search match 'probe' limit 1");
+    d.exec(
+      "select id from search where search match 'probe' limit 1;select id from docs limit 1;select id from pages limit 1",
+    );
     return { d, info };
   } catch (e) {
     d.close();
@@ -27,11 +29,20 @@ async function handle({ op, name, file, id, h, q }) {
         name: "werkstatt",
         initialCapacity: 4,
       });
-      for (const n of pool.getFileNames()) if (n !== name) pool.unlink(n);
       if (!name) return;
-      const { d, info } = open(name);
-      db = d;
-      return info;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const { d, info } = open(name);
+          db = d;
+          for (const n of pool.getFileNames()) if (n !== name) pool.unlink(n);
+          return info;
+        } catch (err) {
+          if (attempt >= 2) throw err;
+          await new Promise((resolve) =>
+            setTimeout(resolve, 300 * (attempt + 1)),
+          );
+        }
+      }
     }
     case "remove":
       db?.close();
@@ -85,6 +96,10 @@ async function handle({ op, name, file, id, h, q }) {
       }
       return info;
     }
+    case "chassis":
+      return query(
+        "select id,json_extract(meta,'$.path') as path from pages where lang='ru-RU' and json_extract(meta,'$.book')='004.5253.59'",
+      );
     case "list":
       return query("select data from docs").map((r) => JSON.parse(r.data));
     case "search": {
@@ -99,10 +114,19 @@ async function handle({ op, name, file, id, h, q }) {
       ).map((r) => r.id);
     }
     case "doc": {
-      const opts = query(
-        "select lang,h,tr is not null as translated from pages where id=? order by lang",
-        id,
-      );
+      const versions = () =>
+        query(
+          "select lang,h,tr is not null as translated from pages where id=? order by lang",
+          id,
+        );
+      let opts;
+      try {
+        opts = versions();
+      } catch (err) {
+        if (!/no such table|disk I.O error/i.test(String(err))) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        opts = versions();
+      }
       const sel =
         opts.find((o) => o.h === h) ||
         opts.find((o) => o.lang === q && o.translated) ||

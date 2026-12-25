@@ -294,3 +294,408 @@ pre {
   background: #fff4e6;
   color: #73350f;
 }
+#vehicleBar,
+.repairTop,
+.repairTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+#vehicleBar {
+  background: #fff;
+  border-bottom: 1px solid #cad4e0;
+}
+#vehicleBar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  font-size: 13px;
+}
+#vehicleBar select {
+  margin: 0;
+  width: auto;
+  max-width: 28vw;
+}
+#vehicleBar:not([hidden]) + main #options {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  min-width: 0;
+}
+#vehicleBar:not([hidden]) + main #options label {
+  min-width: 0;
+  font-size: 12px;
+}
+#vehicleBar:not([hidden]) + main #options select {
+  max-width: 100%;
+  width: 100%;
+  display: block;
+  margin: 1px 0;
+}
+#vehicleBar:not([hidden]) + main #filters {
+  max-height: 60%;
+}
+#vehicleBar:not([hidden]) + main #q {
+  flex: 1;
+  min-width: 130px;
+}
+main.catalog {
+  grid-template-columns: min(28%, 360px) minmax(0, 1fr);
+}
+.catalog #page {
+  overflow: hidden;
+}
+.catalog #reader {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-bottom: 4px;
+  padding: 8px 12px;
+}
+.catalog #reader > h2 {
+  font-size: 16px;
+  margin: 2px 0 6px;
+}
+.catalog #reader > small:first-child {
+  display: none;
+}
+.plateSplit {
+  display: grid;
+  grid-template-columns: 46% minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+}
+.plateSplit.noDiagram {
+  grid-template-columns: 1fr;
+}
+.plateSplit .drawing {
+  align-self: start;
+}
+.plateSplit .partLines {
+  overflow: auto;
+  min-width: 0;
+  font-size: 13px;
+}
+.partLines td {
+  padding: 4px;
+}
+.partLines button {
+  padding: 4px 6px;
+}
+.partLines th {
+  position: sticky;
+  top: 0;
+  background: #eef3f9;
+}
+#repairs {
+  margin: 0 10px 6px;
+  background: #fff;
+  border: 1px solid #c9d6e4;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 35%;
+  min-height: 148px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+#repairs.large {
+  flex-basis: 72%;
+}
+#repairs.shut {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+#repairs.shut > :not(.repairTop) {
+  display: none;
+}
+.repairTop {
+  background: #203853;
+  color: white;
+  font-size: 12px;
+}
+.repairTop strong {
+  font-size: 17px;
+}
+.repairTop span {
+  flex: 1;
+}
+.repairTop button,
+.repairTools button,
+.repairTools input {
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.repairTools {
+  background: #edf3fa;
+}
+.repairTools input {
+  flex: 1;
+  max-width: 330px;
+}
+#repairBody {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+#repairBody summary,
+#repairBody b {
+  display: block;
+  cursor: pointer;
+  background: #eaf0f6;
+  border-bottom: 1px solid #d2dce7;
+  padding: 7px 12px;
+  font-weight: 600;
+}
+#repairBody summary {
+  display: list-item;
+}
+#repairBody details details {
+  padding-left: 12px;
+}
+#repairBody button {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #e3e9ef;
+  display: flex;
+  text-align: left;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+}
+#repairBody button small {
+  max-width: 45%;
+  flex-shrink: 0;
+}
+#repairBody p {
+  padding: 0 12px;
+}
+@media (min-width: 801px) and (min-height: 501px) {
+  .plateSplit {
+    overflow: hidden;
+  }
+  .plateSplit > .diagramViewport {
+    max-height: 100%;
+    overflow: auto;
+  }
+  .catalog #tools {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .catalog #tools button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 800px), (max-height: 500px) {
+  #vehicleBar {
+    overflow: auto;
+    flex-shrink: 0;
+    padding: 4px 7px;
+  }
+  #vehicleBar:has(+ main.reading) {
+    display: none;
+  }
+  #vehicleBar label {
+    display: block;
+    min-width: 110px;
+  }
+  #vehicleBar select {
+    min-width: 108px;
+    max-width: 185px;
+  }
+  #vehicleBar button {
+    flex-shrink: 0;
+  }
+  #vehicleBar:not([hidden]) + main #filters {
+    max-height: 58%;
+    padding: 6px;
+  }
+  #vehicleBar:not([hidden]) + main #options {
+    grid-template-columns: 1fr 1fr;
+  }
+  #options label:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  #options details {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .catalog #reader {
+    display: block;
+  }
+  .plateSplit {
+    display: block;
+  }
+  #repairs {
+    margin: 0;
+    flex-basis: 35%;
+    min-height: 112px;
+  }
+  .repairTop,
+  .repairTools {
+    padding: 4px;
+    gap: 4px;
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  .repairTop button,
+  .repairTools button,
+  .repairTools input {
+    font-size: 13px;
+    min-height: 34px;
+  }
+  .repairTop span {
+    font-size: 11px;
+    min-width: 86px;
+  }
+  .repairTools small {
+    display: none;
+  }
+  .repairTools input {
+    min-width: 112px;
+    font-size: 16px;
+  }
+  #repairBody button {
+    font-size: 14px;
+  }
+  #repairBody button small {
+    max-width: 35%;
+  }
+  #repairs.large {
+    flex-basis: 80%;
+  }
+}
+
+.partLines :is(td, th):nth-child(2),
+.partLines th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.partLines td:nth-child(3) {
+  min-width: 125px;
+}
+.diagramViewport {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.hot {
+  min-height: 0;
+}
+#vehicleBar:not([hidden]) + main #filters {
+  gap: 5px;
+}
+#vehicleBar:not([hidden]) + main #filters > button {
+  padding-inline: 6px;
+}
+@media (max-width: 800px), (max-height: 500px) {
+  header button,
+  #tools button {
+    font-size: 13px;
+    padding-inline: 7px;
+    flex-shrink: 0;
+  }
+  header b {
+    font-size: 17px;
+  }
+  header #offline {
+    min-width: 0;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  #vehicleBar label {
+    font-size: 11px;
+  }
+  #vehicleBar:not([hidden]) + main #filters > input {
+    width: 100%;
+    min-width: 95px;
+  }
+  #vehicleBar:not([hidden]) + main #options details[open] {
+    grid-row: 3;
+    grid-column: 1/-1;
+  }
+  #vehicleBar:not([hidden]) + main #options details[open] summary {
+    font-weight: 600;
+  }
+  #vehicleBar:not([hidden]) + main #options details {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  #vehicleBar {
+    padding-block: 0;
+  }
+  #vehicleBar label {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+  }
+  #vehicleBar:not([hidden]) + main #options {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  #vehicleBar:not([hidden]) + main #options label {
+    flex: 1;
+  }
+  #vehicleBar:not([hidden]) + main #options details {
+    max-width: 24%;
+  }
+  #vehicleBar:not([hidden]) + main #filters {
+    max-height: 65%;
+  }
+  #repairs {
+    min-height: 125px;
+  }
+}
+
+@media (max-width: 600px) {
+  #vehicleBar {
+    display: grid;
+    grid-template-columns: 18% minmax(0, 1fr) 21%;
+    gap: 4px;
+  }
+  #vehicleBar label {
+    min-width: 0;
+    white-space: normal;
+  }
+  #vehicleBar label:last-of-type {
+    font-size: 0;
+  }
+  #vehicleBar label:last-of-type::before {
+    content: "Год";
+    font-size: 11px;
+  }
+  #vehicleBar label select {
+    font-size: 14px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: 38px;
+  }
+  #vehicleBar button {
+    grid-column: 1/-1;
+    padding: 3px;
+    min-height: 30px;
+    font-size: 13px;
+  }
+  #vehicleBar:not([hidden]) + main #options label:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  #vehicleBar:not([hidden]) + main #options select {
+    height: 36px;
+    font-size: 14px;
+  }
+  #vehicleBar:not([hidden]) + main #options {
+    gap: 2px;
+  }
+  #vehicleBar:not([hidden]) + main #filters {
+    max-height: 62%;
+  }
+}

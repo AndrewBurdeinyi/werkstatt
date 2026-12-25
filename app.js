@@ -57,6 +57,7 @@ function remember(k, x) {
   if (x) save(k, [x, ...get(k).filter((i) => x !== i)].slice(0, 100));
 }
 function screen(id) {
+  $("vehicleBar").hidden = id !== "main" || mode !== "parts";
   for (const k of ["start", "garage", "main"]) $(k).hidden = k !== id;
 }
 function popup(title) {
@@ -166,17 +167,706 @@ function garage() {
 }
 const isPart = (d) => d.kind === "parts",
   title = (d) => d.ruTitle || d.title || d.id;
+const repairGroups = {
+  "035": "91",
+  "057": "91",
+  "063": "94 96",
+  "065": "91",
+  "066": "91",
+  "075": "66",
+  "097": "97",
+  100: "00 10 13 15 17 19",
+  103: "13 15",
+  105: "13",
+  107: "13",
+  109: "15",
+  115: "17",
+  117: "17 19",
+  121: "19",
+  127: "20 23",
+  129: "24 25",
+  130: "20 23",
+  131: "26",
+  133: "24 25",
+  141: "30",
+  145: "21",
+  199: "10",
+  201: "20",
+  253: "26",
+  260: "87",
+  261: "82",
+  300: "00 34 37",
+  301: "34 35",
+  311: "34 35",
+  315: "37 38",
+  317: "37 38",
+  321: "32 37 38",
+  323: "35",
+  325: "38",
+  399: "34 37",
+  409: "39",
+  422: "48",
+  500: "39",
+  521: "39",
+  525: "39",
+  609: "46 47",
+  611: "47",
+  612: "47",
+  614: "45",
+  615: "46 47",
+  711: "34",
+  713: "37",
+  721: "30 47",
+  800: "50",
+  803: "50",
+  804: "50",
+  805: "50",
+  807: "63",
+  809: "50 66",
+  813: "55 66",
+  817: "60",
+  819: "80 87",
+  820: "87 80",
+  821: "66",
+  823: "55",
+  827: "55",
+  831: "57",
+  833: "58",
+  837: "57 64",
+  839: "58 64",
+  845: "64",
+  849: "66",
+  853: "66",
+  857: "68 70",
+  860: "68",
+  861: "68",
+  862: "57 58 96",
+  863: "70",
+  867: "70",
+  877: "60",
+  880: "69",
+  881: "72 74",
+  885: "72 74",
+  887: "68",
+  903: "27",
+  905: "28 24 25",
+  906: "23 24 25",
+  907: "96",
+  911: "27",
+  915: "27",
+  919: "90",
+  927: "37",
+  937: "97",
+  941: "94",
+  943: "94",
+  945: "94",
+  947: "94",
+  951: "96",
+  953: "96",
+  955: "92",
+  957: "90",
+  959: "96",
+  963: "82",
+  971: "97",
+};
+const chassisSections = {
+  407: [338, 342, 416, 333],
+  419: [453, 462, 465, 471, 427, 437, 441],
+  422: [427, 432, 437, 441, 476, 480, 488, 494, 502, 507, 514],
+  500: [358, 371],
+  501: [367, 389, 392],
+  505: [371, 358, 383, 363, 389, 367, 416, 333],
+  511: [363, 383, 333, 397, 404],
+  601: [411, 416],
+  616: [397, 404],
+  199: [338],
+};
+let vehicle,
+  catalogState = {},
+  returnPlate,
+  chassisReady,
+  repairFocus;
+const groupNames = [
+  "Аксессуары",
+  "Двигатель и сцепление",
+  "Топливо, выпуск и отопление",
+  "Трансмиссия",
+  "Передняя ось и рулевое управление",
+  "Задняя ось",
+  "Колёса и тормоза",
+  "Рычаги и защитные экраны",
+  "Кузов",
+  "Электрооборудование",
+];
+const mobile = () => matchMedia("(max-width:800px),(max-height:500px)").matches;
+function field(parent, id, label, items, value, fn) {
+  const wrap = el("label", label, parent),
+    s = el("select", null, wrap);
+  s.id = id;
+  for (const [key, text] of items) s.add(new Option(text, key));
+  if (items.some(([k]) => k == value)) s.value = value;
+  s.onchange = () => fn(s.value);
+  return s.value;
+}
+function catalogControls(preferred) {
+  const bar = $("vehicleBar"),
+    opts = $("options"),
+    state = catalogState;
+  bar.replaceChildren();
+  opts.replaceChildren();
+  const vs = info.vehicles;
+  let v =
+    vs.find(
+      (x) => model(x) === car.model && (!car.year || x.year == car.year),
+    ) ||
+    vs.find(
+      (x) =>
+        (!car.year || x.year == car.year) &&
+        (!car.drive || x.drive === car.drive) &&
+        (!car.engines || x.engines?.[car.engines]) &&
+        (!car.gearboxes || x.gearboxes?.[car.gearboxes]) &&
+        x.code === "A10Q" &&
+        x.year == 1994 &&
+        x.market === "RDW",
+    ) ||
+    vs.find(
+      (x) =>
+        (!car.year || x.year == car.year) &&
+        (!car.drive || x.drive === car.drive),
+    ) ||
+    vs[0];
+  if (preferred?.catalogs && !preferred.catalogs.includes(v.catalog))
+    v = vs.find((x) => preferred.catalogs.includes(x.catalog)) || v;
+  vehicle = v;
+  function choose(next) {
+    car = { model: model(next), year: String(next.year), drive: next.drive };
+    save("car", car);
+    state.group = state.sub = "";
+    $("q").value = "";
+    catalogControls();
+    refreshCatalog();
+  }
+  const pairs = (a) => unique(a).map((x) => [x, x]);
+  field(bar, "market", "Рынок", pairs(vs.map((x) => x.market)), v.market, (x) =>
+    choose(
+      vs.find((y) => y.market === x && y.code === v.code && y.year == v.year) ||
+        vs.find((y) => y.market === x),
+    ),
+  );
+  const market = vs.filter((x) => x.market === v.market),
+    years = market.filter((x) => x.code === v.code);
+  field(
+    bar,
+    "model",
+    "Автомобиль",
+    [...new Map(market.map((x) => [x.code, x.name])).entries()].sort((a, b) =>
+      a[1].localeCompare(b[1]),
+    ),
+    v.code,
+    (x) =>
+      choose(
+        market.find((y) => y.code === x && y.year == v.year) ||
+          market.find((y) => y.code === x),
+      ),
+  );
+  field(
+    bar,
+    "year",
+    "Модельный год",
+    pairs(years.map((x) => x.year)),
+    v.year,
+    (x) => choose(years.find((y) => y.year == x)),
+  );
+  button(bar, "Модификации", () => {
+    const box = popup(v.name + " · " + v.year + " · " + v.market);
+    for (const [label, values] of [
+      ["Двигатели", v.engines],
+      ["Коробки передач", v.gearboxes],
+    ]) {
+      el("h3", label, box);
+      for (const [k, t] of Object.entries(values || {}))
+        el("div", k + " · " + t, box);
+    }
+    for (const row of v.spec || [])
+      el(
+        "p",
+        [row.code, row.text, row.from, row.to].filter(Boolean).join(" · "),
+        box,
+      );
+    if (v.pr?.length) el("p", "PR · " + v.pr.join(", "), box);
+  });
+  const plates = docs.filter(
+    (d) => isPart(d) && d.catalogs?.includes(v.catalog),
+  );
+  state.scope = field(
+    opts,
+    "scope",
+    "Поиск",
+    [
+      ["all", "Все автомобили"],
+      ["one", "Выбранный автомобиль"],
+    ],
+    state.scope || "all",
+    (x) => {
+      state.scope = x;
+      refreshCatalog();
+    },
+  );
+  state.group = field(
+    opts,
+    "group",
+    "Группа",
+    [
+      ["", "Все группы"],
+      ...unique(plates.map((x) => x.hg)).map((k) => [
+        k,
+        k + " · " + (groupNames[k] || k),
+      ]),
+    ],
+    state.group,
+    (x) => {
+      state.group = x;
+      state.sub = "";
+      $("q").value = "";
+      catalogControls();
+      refreshCatalog();
+    },
+  );
+  const subs = new Map();
+  for (const d of plates)
+    if ((!state.group || state.group === d.hg) && !subs.has(d.hgug))
+      subs.set(d.hgug, d.title.replace(/^.*? · /, ""));
+  state.sub = field(
+    opts,
+    "sub",
+    "Подгруппа",
+    [
+      ["", "Все подгруппы"],
+      ...[...subs].sort().map(([k, t]) => [k, k + " · " + t.slice(0, 52)]),
+    ],
+    state.sub,
+    (x) => {
+      state.sub = x;
+      $("q").value = "";
+      refreshCatalog();
+    },
+  );
+  const extra = el("details", null, opts);
+  el("summary", "Двигатель, КПП и PR", extra);
+  for (const [k, t] of [
+    ["engines", "Двигатель"],
+    ["gearboxes", "КПП"],
+    ["pr", "PR"],
+  ]) {
+    const values = unique(plates.flatMap((d) => d[k] || []));
+    if (values.length)
+      filters[k] = field(
+        extra,
+        "filter-" + k,
+        t,
+        [["", "Все"], ...pairs(values)],
+        filters[k],
+        (x) => {
+          filters[k] = x;
+          refreshCatalog();
+        },
+      );
+  }
+  save("catalog", state);
+}
+async function refreshCatalog() {
+  save("catalog", catalogState);
+  const ok = await filter();
+  if (!ok || mode !== "parts") return;
+  if (shown.length && !mobile()) await view(shown[0].id, "", true, false);
+  else {
+    ++revision;
+    $("main").classList.remove("reading");
+    $("reader").replaceChildren();
+    $("tools").replaceChildren();
+    $("repairs").hidden = true;
+    if (!shown.length)
+      el("p", "Нет схем. Измените фильтры или запрос.", $("reader"));
+  }
+}
+function syncLayout(plate) {
+  $("main").classList.toggle("catalog", plate);
+  $("vehicleBar").hidden = mode !== "parts" || $("main").hidden;
+  $("repairs").hidden = !plate;
+}
+function prepareChassis() {
+  if (!chassisReady)
+    chassisReady = (async () => {
+      const files = await ask("chassis");
+      const starts = [
+        322, 325, 329, 333, 338, 342, 349, 358, 363, 367, 371, 383, 389, 392,
+        397, 404, 411, 416, 427, 432, 437, 441, 453, 462, 465, 471, 476, 480,
+        488, 494, 502, 507, 514,
+      ];
+      const headings = new Map();
+      for (const { id, path } of files) {
+        const n = Number(path?.match(/(\d{3})\.xml$/i)?.[1]);
+        const head = starts.findLast((x) => x <= n);
+        const d = map.get(id);
+        if (!d || !head) continue;
+        d.head = head;
+        d.rank = n - head;
+        if (n === head) headings.set(head, title(d));
+      }
+      for (const d of docs) if (d.head) d.chapter = headings.get(d.head);
+    })();
+  return chassisReady;
+}
+function matchRepairs(plate, v) {
+  const k = plate.hgug,
+    text = plate.title.replace(/^.*? · /, "").toLowerCase();
+  const quattro = v?.code?.endsWith("Q") || v?.drive === "quattro";
+  let sections = chassisSections[k] || [],
+    groups = repairGroups[k] || "";
+  if (plate.alias === "505-030") sections = [383, 389, 371, 333, 416, 404, 329];
+  if (plate.alias === "505-020") sections = [371, 358, 416];
+  if (k === "500" && /передач/.test(text)) sections = [];
+  if (k === "500" && /балка/.test(text)) groups = "";
+  if (k === "407" && /приводной вал/.test(text)) sections = [349];
+  if (k === "616" && /диск/.test(text)) sections = [411, 416];
+  if (k === "927" && /abs|абс/.test(text)) groups = "45";
+  if (k === "927" && /акб|аккумулятор/.test(text)) groups = "27";
+  if (k === "907" && /двигател|лямбда/.test(text)) groups = "23 24 25 28";
+  if (k === "905" && /замок/.test(text)) groups = "96 28";
+  const oems = new Set(plate.oem),
+    codes = new Set(
+      [
+        ...(plate.model?.match(/\b[A-Z0-9]{2,4}\b/g) || []),
+        car.engines,
+        car.gearboxes,
+      ].filter(Boolean),
+    );
+  const roots = (text.replaceAll("ё", "е").match(/[а-я]{5,}/g) || [])
+    .filter(
+      (w) =>
+        !/^(детал|передн|задн|прав|левы|верхн|нижн|устан|крепл|части|компл|ориги|систе|модел|автом|кронш|уплот|кольц|ремон|специ|соеди|вариа|общи|допол|электр|управ|механ|регул|облиц|разли)/.test(
+          w,
+        ),
+    )
+    .map((w) => w.slice(0, 7));
+  if (/амортиз|подвеск|пружин/.test(text)) roots.push("амортиз");
+  if (/кулак|ступиц/.test(text)) roots.push("ступиц");
+  if (/кондицион|испарител/.test(text)) roots.push("кондицион");
+  const exact = [],
+    topics = new Map(),
+    other = new Map();
+  const add = (bucket, label, rank, d) => {
+    if (!bucket.has(label)) bucket.set(label, { label, rank, items: [] });
+    bucket.get(label).items.push(d);
+  };
+  const wrong = quattro
+    ? ["4A-S-S01E", "4A-S-S012", "4A-A-A01K"]
+    : ["4A-A-A018", "4A-A-A01F", "4A-S-S01A", "4A-S-S01EA"];
+  const allowed = new Set(groups.split(" ").filter(Boolean));
+  for (const d of docs) {
+    if (isPart(d)) continue;
+    const numbers = d.oem?.filter((n) => oems.has(n));
+    if (numbers?.length) {
+      exact.push({ d, numbers });
+      continue;
+    }
+    const name = title(d).toLowerCase().replaceAll("ё", "е");
+    if (d.head) {
+      const rank = sections.indexOf(d.head),
+        label = d.chapter || title(d);
+      if (
+        rank >= 0 &&
+        !(quattro ? /передним приводом/i : /полным приводом/i).test(
+          label + (d.head === 416 ? " " + name : ""),
+        )
+      )
+        add(topics, label, rank, d);
+      continue;
+    }
+    if (wrong.includes(d.book)) continue;
+    const family = d.book?.split("-")[1],
+      direct = d.category === "Direct C4";
+    const ids = [
+      ...(d.engines || []),
+      ...(d.gearboxes || []),
+      ...(d.differentials || []),
+    ];
+    const shared = ids.some((c) => codes.has(c)),
+      variant = codes.size && ids.length && !shared;
+    const byName = roots.some((w) => name.includes(w));
+    const groupMatch =
+      allowed.has(d.group) &&
+      (d.group !== "00" ||
+        (k === "100" ? family === "MM" : ["A", "S"].includes(family)));
+    const extra =
+      (k === "601" && d.book === "A00.ARRA.00") ||
+      (["260", "820", "819"].includes(k) &&
+        (/^A00\.5330/.test(d.book) ||
+          d.book === "USA5R0331" ||
+          (d.group === "01" && family === "HK"))) ||
+      (["407", "505", "511", "419", "422", "601", "501"].includes(k) &&
+        /^USA5R032[89]$/.test(d.book)) ||
+      (d.group === "01" &&
+        ((family === "MG" &&
+          shared &&
+          ["133", "906", "130", "905"].includes(k)) ||
+          (family === "A" && k === "927")));
+    if (groupMatch || extra) {
+      add(
+        direct && !variant && !/^USA5R|^A00\./.test(d.book) ? topics : other,
+        [d.system, d.group, d.book].filter(Boolean).join(" · "),
+        10 + (shared ? 0 : byName ? 1 : 2),
+        d,
+      );
+    } else if (
+      byName &&
+      (!d.group || !groups || d.kind !== "rl" || d.group === "01") &&
+      !(k === "505" && /передн/.test(name))
+    )
+      add(
+        other,
+        (direct ? "По названию" : "Другие модели") + " · " + d.book,
+        direct ? 20 : 30,
+        d,
+      );
+  }
+  const order = (b) =>
+    [...b.values()]
+      .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, "ru"))
+      .map((g) => ({
+        ...g,
+        items: g.items.sort(
+          (a, b) =>
+            (a.rank || 0) - (b.rank || 0) ||
+            a.id.localeCompare(b.id, "en", { numeric: true }),
+        ),
+      }));
+  return { exact, topics: order(topics), other: order(other), quattro };
+}
+function showRepairs(plate, token) {
+  const panel = $("repairs");
+  panel.replaceChildren();
+  panel.hidden = false;
+  const selected =
+    vehicle && plate.catalogs?.includes(vehicle.catalog)
+      ? vehicle
+      : info.vehicles.find((v) => plate.catalogs?.includes(v.catalog));
+  const data = matchRepairs(plate, selected);
+  const top = el("div", null, panel);
+  top.className = "repairTop";
+  el("strong", "ElsaWin", top);
+  const count = (a) => a.reduce((n, g) => n + g.items.length, 0);
+  el(
+    "span",
+    [
+      plate.alias,
+      data.quattro ? "quattro" : "Передний привод",
+      "OEM · " + data.exact.length,
+      "По теме · " + count(data.topics),
+      "Ещё · " + count(data.other),
+    ].join(" / "),
+    top,
+  );
+  const enlarge = button(top, "Увеличить", () => {
+    panel.classList.remove("shut");
+    toggle.textContent = "Свернуть";
+    enlarge.textContent = panel.classList.toggle("large")
+      ? "Уменьшить"
+      : "Увеличить";
+  });
+  const toggle = button(top, "Свернуть", () => {
+    toggle.textContent = panel.classList.toggle("shut")
+      ? "Развернуть"
+      : "Свернуть";
+  });
+  const bar = el("div", null, panel);
+  bar.className = "repairTools";
+  const find = el("input", null, bar);
+  find.type = "search";
+  find.id = "repairFind";
+  find.placeholder = "Найти в подборке…";
+  let books = false,
+    wire = plate.wiring || [];
+  const toc = button(bar, "Оглавление", () => {
+    books = !books;
+    toc.textContent = books ? "К подборке" : "Оглавление";
+    find.value = "";
+    render();
+  });
+  button(bar, "Вся Эльза ↗", () => enter("elsa"));
+  el("small", "Сверьте год и исполнение", bar);
+  const body = el("div", null, panel);
+  body.id = "repairBody";
+  function docLink(parent, d, numbers = []) {
+    const b = button(parent, title(d), () => {
+      returnPlate = {
+        id: plate.id,
+        scroll: $("list").scrollTop,
+        lines: document.querySelector(".partLines")?.scrollTop,
+        diagram: document.querySelector(".diagramViewport")?.scrollTop,
+        query: find.value,
+        position: body.scrollTop,
+        opened: [...body.querySelectorAll("details")].map((x) => x.open),
+        books,
+      };
+      view(d.id);
+    });
+    b.dataset.doc = d.id;
+    el(
+      "small",
+      [
+        ...numbers,
+        d.platform,
+        d.defaultLang,
+        ...(d.engines || []).slice(0, 6),
+        ...(d.gearboxes || []).slice(0, 4),
+      ]
+        .filter(Boolean)
+        .join(" · ") + " ↗",
+      b,
+    );
+  }
+  function render() {
+    body.replaceChildren();
+    const q = norm(find.value).replaceAll("Ё", "Е");
+    const matches = (d) =>
+      !q ||
+      [
+        title(d),
+        d.title,
+        d.chapter,
+        d.id,
+        d.book,
+        ...(d.oem || []),
+        ...(d.engines || []),
+        ...(d.gearboxes || []),
+      ].some((x) => x && norm(x).replaceAll("Ё", "Е").includes(q));
+    function group(parent, label, items, open) {
+      if (!items.length) return;
+      const box = el("details", null, parent);
+      el("summary", label + " · " + items.length, box);
+      const fill = () => {
+        if (box.open && box.childElementCount === 1)
+          for (const d of items) docLink(box, d);
+      };
+      box.ontoggle = fill;
+      box.open = open;
+      fill();
+    }
+    if (books) {
+      const byBook = new Map();
+      for (const d of docs)
+        if (!isPart(d) && matches(d)) {
+          const name = [d.system, d.book].filter(Boolean).join(" · ");
+          if (!byBook.has(name)) byBook.set(name, []);
+          byBook.get(name).push(d);
+        }
+      for (const [name, items] of [...byBook].sort())
+        group(body, name, items, false);
+    } else {
+      const wires = wire.filter((x) => map.has(x.id) && matches(map.get(x.id)));
+      if (wires.length) {
+        el("b", "Электросхемы по жгуту", body);
+        for (const w of wires)
+          docLink(
+            body,
+            map.get(w.id),
+            w.pages?.length ? ["Листы " + w.pages.join(", ")] : [],
+          );
+      }
+      const exact = data.exact.filter((x) => matches(x.d));
+      if (exact.length) {
+        el("b", "Упоминания OEM · проверьте применимость", body);
+        for (const x of exact) docLink(body, x.d, x.numbers);
+      }
+      for (const g of data.topics)
+        group(
+          body,
+          g.label,
+          g.items.filter(matches),
+          !!q || !body.childElementCount,
+        );
+      const more = data.other
+        .map((g) => ({ ...g, items: g.items.filter(matches) }))
+        .filter((g) => g.items.length);
+      if (more.length) {
+        const expanded = !!q || !body.childElementCount;
+        const box = el("details", null, body);
+        el(
+          "summary",
+          "По названию и для других исполнений · " + count(more),
+          box,
+        );
+        box.open = expanded;
+        for (const [i, g] of more.entries())
+          group(box, g.label, g.items, !!q || !i);
+      }
+    }
+    if (!body.childElementCount)
+      el(
+        "p",
+        q ? "В подборке совпадений нет." : "Связанных руководств не найдено.",
+        body,
+      );
+  }
+  repairFocus = (a) => {
+    if (token === revision) {
+      wire = a || plate.wiring || [];
+      render();
+    }
+  };
+  find.oninput = render;
+  const back = returnPlate?.id === plate.id ? returnPlate : null;
+  if (back) {
+    books = back.books;
+    toc.textContent = books ? "К подборке" : "Оглавление";
+    find.value = back.query;
+  }
+  render();
+  if (back) {
+    $("list").scrollTop = back.scroll;
+    body
+      .querySelectorAll("details")
+      .forEach((x, i) => (x.open = !!back.opened[i]));
+    requestAnimationFrame(() => (body.scrollTop = back.position));
+  }
+  returnPlate = null;
+}
+
 let filters = {};
 async function enter(m, q = "", id) {
   if (!info) return;
   screen("main");
   $("main").classList.remove("reading");
+  clearTimeout(timer);
+  ++revision;
   mode = m;
+  syncLayout(false);
+  $("q").placeholder =
+    m === "parts" ? "OEM, название, код или схема…" : "Название, код или OEM";
   filters = {};
   $("q").value = q;
   $("switch").textContent = m === "parts" ? "ELSA" : "ETKA";
   const p = $("options");
   p.replaceChildren();
+  if (m === "parts") {
+    catalogState = { ...get("catalog") };
+    const target = map.get(id);
+    if (
+      target &&
+      ((catalogState.group && catalogState.group !== target.hg) ||
+        (catalogState.sub && catalogState.sub !== target.hgug))
+    ) {
+      catalogState.group = target.hg;
+      catalogState.sub = target.hgug;
+    }
+    catalogControls(target);
+    if (id) {
+      await filter();
+      await view(id);
+    } else await refreshCatalog();
+    return;
+  }
   if (m) button(p, "Все каталоги", () => enter("", $("q").value));
   const base = docs.filter((d) => !m || isPart(d) === (m === "parts"));
   for (const [k, t] of Object.entries({
@@ -229,10 +919,13 @@ async function filter() {
   shown = docs.filter((d) => {
     if (mode && isPart(d) !== (mode === "parts")) return false;
     if (
-      mode &&
-      isPart(d) &&
-      d.catalogs &&
-      !vs.some((v) => d.catalogs.includes(v.catalog))
+      mode === "parts" &&
+      ((!(q && catalogState.scope === "all") &&
+        d.catalogs &&
+        !d.catalogs.includes(vehicle.catalog)) ||
+        (!q &&
+          ((catalogState.group && catalogState.group !== d.hg) ||
+            (catalogState.sub && catalogState.sub !== d.hgug))))
     )
       return false;
     if (
@@ -268,7 +961,17 @@ async function filter() {
       ].some((x) => x && norm(x).includes(n))
     );
   });
-  if (q) shown.sort((a, b) => Number(!!exact(b)) - Number(!!exact(a)));
+  if (q) {
+    const rank = (d) =>
+      norm(d.alias || "") === n
+        ? 3
+        : exact(d)
+          ? 2
+          : mode === "parts" && d.catalogs?.includes(vehicle.catalog)
+            ? 1
+            : 0;
+    shown.sort((a, b) => rank(b) - rank(a));
+  }
   $("count").textContent = "Найдено · " + shown.length;
   const list = $("list");
   list.replaceChildren();
@@ -296,14 +999,22 @@ async function filter() {
     if (i < shown.length) button(list, "Ещё 100", more).className = "more";
   }
   more();
+  return true;
 }
 let timer;
 $("q").oninput = () => {
   clearTimeout(timer);
-  timer = setTimeout(filter, 180);
+  timer = setTimeout(
+    () => (mode === "parts" ? refreshCatalog() : filter()),
+    180,
+  );
 };
 $("q").onchange = () => remember("queries", $("q").value);
 on("reset", () => {
+  if (mode === "parts") {
+    save("catalog", {});
+    return enter("parts");
+  }
   car = {};
   save("car", car);
   enter(mode);
@@ -455,23 +1166,12 @@ function details(p, d, r, token) {
     }
   }
   if (!d.pics.length) el("small", "Таблица без иллюстрации", p);
-  const wire = el("div", null, p);
-  function harness(a) {
-    wire.replaceChildren();
-    if (!a?.length) return;
-    const box = el("details", null, wire);
-    el("summary", "Возможные электросхемы · проверьте модель и двигатель", box);
-    for (const item of a)
-      if (map.has(item.id)) {
-        const line = el("p", null, box);
-        link(line, item.id);
-        if (item.pages?.length)
-          el("small", "Листы " + item.pages.join(", "), line);
-      }
-  }
-  harness(d.wiring);
   function focus(n, from) {
-    harness(rows.find((x) => norm(x.position) === norm(n))?.wiring || d.wiring);
+    const rowWire = rows.find(
+      (x) =>
+        norm(x.position).replace(/[()]/g, "") === norm(n).replace(/[()]/g, ""),
+    )?.wiring;
+    repairFocus?.(rowWire?.length ? rowWire : d.wiring);
     for (const x of p.querySelectorAll("[data-pos]"))
       x.classList.toggle(
         "on",
@@ -582,7 +1282,19 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
   if (!d) throw Error("Нет документа " + id);
   const token = ++revision,
     r = await ask("doc", { id, h, q: filters.languages || d.defaultLang });
+  if (isPart(d)) await prepareChassis();
   if (token !== revision) return;
+  if (
+    mode === "parts" &&
+    isPart(d) &&
+    vehicle &&
+    !d.catalogs?.includes(vehicle.catalog) &&
+    d.catalogs?.length
+  ) {
+    catalogControls(d);
+  }
+  syncLayout(isPart(d));
+  repairFocus = null;
   const p = $("reader"),
     t = $("tools");
   urls.forEach((x) => URL.revokeObjectURL(x));
@@ -592,6 +1304,10 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
   t.replaceChildren();
   active = id;
   if (filters.languages && !h) auto = false;
+  if (!record && isPart(d)) {
+    save("last", [id, r.sel.h, auto]);
+    history.replaceState(null, "", "#/document?id=" + encodeURIComponent(id));
+  }
   if (record) {
     remember("history", id);
     save("last", [id, r.sel.h, auto]);
@@ -607,6 +1323,16 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
     x.classList.toggle("on", x.dataset.id === id);
   button(t, "Список", () => $("main").classList.remove("reading")).id =
     "backlist";
+  if (!isPart(d) && returnPlate)
+    button(t, "← К схеме", () => view(returnPlate.id));
+  if (isPart(d))
+    button(t, "ElsaWin ↓", () => {
+      if (!$("repairs").classList.contains("large"))
+        $("repairs").querySelector(".repairTop button").click();
+      else if ($("repairs").classList.contains("shut"))
+        $("repairs").querySelector(".repairTop button:last-child").click();
+      $("repairFind").focus();
+    });
   button(t, "Назад", () => {
     if (history.state?.werkstatt) history.back();
     else if (get("history")[1]) view(get("history")[1]);
@@ -665,31 +1391,33 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
     el("h3", "См. также", p);
     for (const k of d.refs) link(p, k);
   }
-  if (d.oem?.length) {
+  if (!isPart(d) && d.oem?.length) {
     el("h3", "Связи по OEM · проверьте применимость", p);
     for (const n of d.oem) button(p, n, () => part(n));
   }
   if (isPart(d)) {
-    const groups = {
-      1: "10 13 15 17 19",
-      2: "20 21 24 26",
-      3: "30 34 37",
-      4: "40 48",
-      5: "42 39",
-      6: "45 46 47",
-      8: "50 53 55 57",
-      9: "90 97",
-    }[d.group];
-    if (groups) {
-      const box = el("details", null, p);
-      el(
-        "summary",
-        "Возможные руководства по группе · связь не подтверждена",
-        box,
-      );
-      for (const a of docs)
-        if (!isPart(a) && groups.split(" ").includes(a.group)) link(box, a.id);
-    }
+    const split = el("div", null, p);
+    split.className = "plateSplit";
+    const drawing = p.querySelector(".drawing");
+    if (drawing) {
+      const viewport = el("div", null, split);
+      viewport.className = "diagramViewport";
+      viewport.append(drawing);
+      if (returnPlate?.id === id)
+        drawing
+          .querySelector("img")
+          .addEventListener("load", () => (viewport.scrollTop = offset), {
+            once: true,
+          });
+      const offset = returnPlate?.diagram || 0;
+    } else split.classList.add("noDiagram");
+    const lines = el("div", null, split);
+    lines.className = "partLines";
+    for (const child of [...p.children])
+      if (child !== split && !child.matches("h2,small:first-child"))
+        lines.append(child);
+    if (returnPlate?.id === id) lines.scrollTop = returnPlate.lines || 0;
+    showRepairs(d, token);
   }
   const pos = "pos." + id;
   const saved = Number(get(pos)) || 0;
@@ -1029,13 +1757,20 @@ async function start() {
             ) || "Прочее";
   map = new Map(docs.map((d) => [d.id, d]));
   car = { ...get("car") };
-  window.onhashchange = () =>
-    location.hash ? request(location.hash) : garage();
+  window.onhashchange = () => {
+    if (
+      returnPlate &&
+      location.hash === "#/document?id=" + encodeURIComponent(returnPlate.id)
+    )
+      return view(returnPlate.id);
+    return location.hash ? request(location.hash) : garage();
+  };
   garage();
   if (location.hash) return request(location.hash);
   const [id, h, auto] = get("last");
   if (map.has(id)) {
-    await enter(isPart(map.get(id)) ? "parts" : "elsa");
+    if (isPart(map.get(id))) return enter("parts", "", id);
+    await enter("elsa");
     await view(id, h, auto);
   }
 }
