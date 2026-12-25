@@ -177,9 +177,12 @@ async function enter(m, q = "", id) {
   $("switch").textContent = m === "parts" ? "ELSA" : "ETKA";
   const p = $("options");
   p.replaceChildren();
+  if (m) button(p, "Все каталоги", () => enter("", $("q").value));
   const base = docs.filter((d) => !m || isPart(d) === (m === "parts"));
   for (const [k, t] of Object.entries({
+    system: "Система",
     kind: "Тип",
+    pr: "PR",
     category: "Категория",
     platform: "Платформа",
     group: "Группа",
@@ -238,7 +241,8 @@ async function filter() {
       ["engines", "gearboxes"].some((k) =>
         car[k]
           ? !d[k]?.includes(car[k])
-          : d.platform === "4A" &&
+          : (car.model || car.year || car.drive) &&
+            d.platform === "4A" &&
             d[k]?.length &&
             !vs.some((v) => d[k].some((c) => v[k]?.[c])),
       )
@@ -448,7 +452,23 @@ function details(p, d, r, token) {
       });
     }
   }
+  const wire = el("div", null, p);
+  function harness(a) {
+    wire.replaceChildren();
+    if (!a?.length) return;
+    const box = el("details", null, wire);
+    el("summary", "Возможные электросхемы · проверьте модель и двигатель", box);
+    for (const item of a)
+      if (map.has(item.id)) {
+        const line = el("p", null, box);
+        link(line, item.id);
+        if (item.pages?.length)
+          el("small", "Листы " + item.pages.join(", "), line);
+      }
+  }
+  harness(d.wiring);
   function focus(n, from) {
+    harness(rows.find((x) => norm(x.position) === norm(n))?.wiring || d.wiring);
     for (const x of p.querySelectorAll("[data-pos]"))
       x.classList.toggle(
         "on",
@@ -540,7 +560,7 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
   const d = map.get(id);
   if (!d) throw Error("Нет документа " + id);
   const token = ++revision,
-    r = await ask("doc", { id, h, q: d.defaultLang });
+    r = await ask("doc", { id, h, q: filters.languages || d.defaultLang });
   if (token !== revision) return;
   const p = $("reader"),
     t = $("tools");
@@ -550,11 +570,16 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
   p.replaceChildren();
   t.replaceChildren();
   active = id;
+  if (filters.languages && !h) auto = false;
   if (record) {
     remember("history", id);
     save("last", [id, r.sel.h, auto]);
     if (location.hash !== "#/document?id=" + encodeURIComponent(id))
-      history.pushState(null, "", "#/document?id=" + encodeURIComponent(id));
+      history.pushState(
+        { werkstatt: true },
+        "",
+        "#/document?id=" + encodeURIComponent(id),
+      );
   }
   $("main").classList.add("reading");
   for (const x of $("list").children)
@@ -562,7 +587,8 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
   button(t, "Список", () => $("main").classList.remove("reading")).id =
     "backlist";
   button(t, "Назад", () => {
-    if (get("history")[1]) view(get("history")[1]);
+    if (history.state?.werkstatt) history.back();
+    else if (get("history")[1]) view(get("history")[1]);
   });
   for (const [dx, label] of [
     [-1, "‹"],
@@ -643,10 +669,21 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
     }
   }
   const pos = "pos." + id;
+  const saved = Number(get(pos)) || 0;
+  let moved = false;
+  p.onpointerdown = p.onwheel = p.ontouchstart = () => (moved = true);
+  for (const img of p.querySelectorAll("img"))
+    img.addEventListener(
+      "load",
+      () => {
+        if (!moved) restore();
+      },
+      { once: true },
+    );
   const restore = () => {
     if (token === revision) {
       if (anchor) $("el-" + anchor)?.scrollIntoView();
-      else p.scrollTop = Number(get(pos)) || 0;
+      else p.scrollTop = saved;
       p.onscroll = () => save(pos, p.scrollTop);
     }
   };
@@ -891,8 +928,15 @@ async function request(raw) {
     throw Error("Другая библиотека или версия");
   if (r.action === "export") return preview(r);
   $("modal").close();
-  if (r.action === "document" && map.has(r.id))
-    return enter(isPart(map.get(r.id)) ? "parts" : "elsa", "", r.id);
+  if (r.action === "document" && map.has(r.id)) {
+    const [last, h, auto] = get("last");
+    const m = isPart(map.get(r.id)) ? "parts" : "elsa";
+    if (last === r.id) {
+      await enter(m, "", r.id);
+      return view(r.id, h, auto);
+    }
+    return enter(m, "", r.id);
+  }
   if (r.action === "search" && typeof r.q === "string")
     return enter("", r.q.slice(0, 100));
   throw Error("Документ или команда не найдены");
@@ -937,6 +981,25 @@ async function start() {
   $("library").textContent = $("identity").textContent =
     info.id + " / " + info.version;
   docs = await ask("list");
+  const systems = {
+    Двигатель: [10, 13, 15, 17, 19, 21, 26, 28],
+    Топливо: [20, 23, 24, 25],
+    "Коробка и привод": [30, 32, 34, 35, 37, 38, 39],
+    Тормоза: [45, 46, 47],
+    Ходовая: [40, 42, 48],
+    Кузов: [50, 53, 55, 57, 58, 60, 61, 63, 64, 66],
+    Салон: [68, 69, 70, 72, 74],
+    Климат: [80, 82, 87],
+    Электрика: [27, 90, 91, 92, 94, 96, 97],
+  };
+  for (const d of docs)
+    if (!isPart(d))
+      d.system =
+        d.book === "slp" || d.kind === "slp"
+          ? "Электросхемы"
+          : Object.keys(systems).find((k) =>
+              systems[k].includes(Number(d.group)),
+            ) || "Прочее";
   map = new Map(docs.map((d) => [d.id, d]));
   car = { ...get("car") };
   window.onhashchange = () =>
