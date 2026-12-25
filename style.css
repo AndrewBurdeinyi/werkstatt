@@ -1,0 +1,289 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px/1.45 "Segoe UI",
+    Arial,
+    sans-serif;
+  background: #edf1f5;
+  color: #192b41;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+[hidden] {
+  display: none !important;
+}
+header,
+#filters,
+#tools,
+#cars,
+#options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+header {
+  background: #162233;
+  color: white;
+  padding: 10px 4%;
+}
+header b {
+  font-size: 23px;
+  letter-spacing: -1px;
+  cursor: pointer;
+}
+em {
+  color: #ff785f;
+}
+header span {
+  margin-right: auto;
+  font-size: 12px;
+}
+input,
+button,
+select,
+textarea {
+  font: inherit;
+  background: white;
+  border-radius: 5px;
+  border: 1px solid #cad4e0;
+  color: #203853;
+  padding: 8px 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:hover,
+.on {
+  background: #e4efff;
+  border-color: #769ac6;
+}
+section {
+  width: min(980px, 92%);
+  margin: 8vh auto;
+}
+h1 {
+  font-size: clamp(26px, 4vw, 42px);
+  letter-spacing: -1px;
+  margin: 8px 0 28px;
+}
+article,
+#links button,
+dialog {
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+}
+label {
+  flex: 1;
+  min-width: 140px;
+}
+label select {
+  display: block;
+  width: 100%;
+}
+#links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+  gap: 18px;
+  margin: 20px 0;
+}
+#links button {
+  text-align: left;
+  padding: 28px;
+}
+#links button:hover {
+  border-color: #ba3525;
+}
+#links strong,
+#error {
+  color: #ba3525;
+}
+small {
+  display: block;
+  color: #536782;
+}
+main {
+  display: grid;
+  grid-template-columns: min(36%, 450px) 1fr;
+  min-height: 0;
+  flex: 1;
+}
+#sidebar,
+#page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#filters,
+#tools {
+  padding: 10px;
+  max-height: 45%;
+  overflow: auto;
+}
+#options select {
+  max-width: 48%;
+  flex: auto;
+}
+#list,
+#reader {
+  overflow: auto;
+  flex: 1;
+}
+nav button {
+  display: block;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+}
+#reader {
+  margin: 0 10px 10px;
+  overflow-wrap: anywhere;
+}
+img {
+  max-width: 100%;
+  cursor: zoom-in;
+}
+figure {
+  margin: 10px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+td,
+th {
+  padding: 6px;
+  border: 1px solid #cad4e0;
+  text-align: left;
+}
+dialog {
+  border: none;
+  width: min(740px, 96%);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #162233aa;
+}
+textarea {
+  width: 100%;
+}
+form {
+  text-align: right;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#zoom {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  touch-action: none;
+}
+#big {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+#close {
+  position: absolute;
+  z-index: 3;
+  right: 5%;
+  top: 6%;
+  font-size: 24px;
+}
+.drawing {
+  position: relative;
+}
+.drawing img {
+  display: block;
+  width: 100%;
+}
+.hot {
+  position: absolute;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.hot.on,
+.hot:hover {
+  background: #ff805580;
+}
+#backlist {
+  display: none;
+}
+pre {
+  white-space: pre-wrap;
+}
+@media (max-width: 800px), (max-height: 500px) {
+  header {
+    padding: 5px;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow: auto;
+  }
+  header button {
+    white-space: nowrap;
+  }
+  header b {
+    font-size: 19px;
+  }
+  input,
+  button,
+  select {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  section {
+    margin: 4vh auto;
+  }
+  main {
+    display: flex;
+  }
+  #sidebar,
+  #page {
+    width: 100%;
+  }
+  main.reading #sidebar,
+  main:not(.reading) #page {
+    display: none;
+  }
+  #backlist {
+    display: inline;
+  }
+  #tools {
+    flex-wrap: nowrap;
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  #tools > * {
+    flex-shrink: 0;
+  }
+  #reader {
+    margin: 0;
+    padding: 12px;
+  }
+  #filters {
+    max-height: 55%;
+  }
+  #offline {
+    min-width: 68px;
+  }
+}

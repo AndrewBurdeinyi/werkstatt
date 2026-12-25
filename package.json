@@ -1,0 +1,1 @@
+{"name":"werkstatt","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"@sqlite.org/sqlite-wasm":"3.55.0-build1","dompurify":"3.5.2","fflate":"0.8.4"}}

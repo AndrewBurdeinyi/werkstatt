@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#162233" />
+  <title>Werkstatt</title
+  ><link rel="manifest" href="manifest.webmanifest" /><link
+    rel="apple-touch-icon"
+    href="192.png"
+  /><link rel="stylesheet" href="style.css" />
+  <header>
+    <b id="brand">Werk<em>statt</em></b
+    ><span id="offline">Проверка…</span><button id="manage">Библиотека</button
+    ><button id="exchange">ChatGPT</button><button id="saved">★</button
+    ><button id="recent">История</button>
+  </header>
+  <div id="error" role="alert"></div>
+  <section id="start" hidden>
+    <small>WERKSTATT　 /　 ЛОКАЛЬНОЕ ХРАНИЛИЩЕ</small>
+    <h1>Техническая библиотека</h1>
+    <article>
+      <h2 id="identity">Подключить библиотеку</h2>
+      <p>
+        Выберите один файл .werkstatt на устройстве или в iCloud Drive. Данные
+        останутся в этом браузере.
+      </p>
+      <input type="file" id="file" />
+      <p>
+        <progress hidden id="progress"></progress> <span id="status"></span>
+      </p>
+      <button id="cancel" hidden>Отменить</button
+      ><button id="remove" hidden>Удалить с устройства</button>
+      <button id="resume" hidden>Вернуться</button>
+    </article>
+  </section>
+  <section id="garage" hidden>
+    <small id="library"></small>
+    <h1>Детали и ремонт</h1>
+    <article id="cars"></article>
+    <div id="links">
+      <button id="parts">
+        <strong>01　 ETKA</strong>
+        <h2>Каталог деталей ↗</h2>
+        Схемы, артикулы, применимость и замены</button
+      ><button id="elsa">
+        <strong>02　 ELSA</strong>
+        <h2>Руководства ↗</h2>
+        Ремонт, обслуживание и электросхемы
+      </button>
+    </div>
+    <p>
+      Совпадение номера или кода не гарантирует применимость к конкретному
+      автомобилю.
+    </p>
+  </section>
+  <main hidden id="main">
+    <aside id="sidebar">
+      <div id="filters">
+        <button id="home">Портал</button><button id="switch"></button
+        ><input
+          id="q"
+          type="search"
+          placeholder="Название, код или OEM"
+        /><button id="reset">Сброс</button>
+        <div id="options"></div>
+        <small id="count"></small>
+      </div>
+      <nav id="list"></nav>
+    </aside>
+    <div id="page">
+      <div id="tools"></div>
+      <article id="reader"></article>
+    </div>
+  </main>
+  <dialog id="modal">
+    <form method="dialog"><button>Закрыть ×</button></form>
+    <div id="content"></div>
+  </dialog>
+  <dialog id="zoom"><button id="close">×</button><img id="big" /></dialog>
+  <script type="module" src="app.js"></script>
+</html>
