@@ -287,3 +287,10 @@ pre {
     min-width: 68px;
   }
 }
+
+.notice {
+  border-left: 3px solid #bf541a;
+  padding: 8px 12px;
+  background: #fff4e6;
+  color: #73350f;
+}

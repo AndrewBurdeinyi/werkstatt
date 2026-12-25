@@ -425,7 +425,9 @@ async function image(img, id, token) {
   const r = await asset(decodeURIComponent(id));
   if (token !== revision) return;
   if (!r) {
-    img.alt = "Нет изображения · " + id;
+    const note = el("p", "В исходной библиотеке нет изображения · " + id);
+    note.className = "notice";
+    img.replaceWith(note);
     return;
   }
   img.src = URL.createObjectURL(r.blob);
@@ -452,6 +454,7 @@ function details(p, d, r, token) {
       });
     }
   }
+  if (!d.pics.length) el("small", "Таблица без иллюстрации", p);
   const wire = el("div", null, p);
   function harness(a) {
     wire.replaceChildren();
@@ -556,6 +559,24 @@ async function part(id) {
   }
   for (const d of docs) if (d.oem?.includes(id)) link(p, d.id);
 }
+function warnings(d, r, auto) {
+  if (isPart(d)) return [];
+  return [
+    auto &&
+      r.translation &&
+      "Машинный перевод с " + r.sel.lang + ". Сверьте оригинал.",
+    d.category &&
+      d.category !== "Direct C4" &&
+      (r.meta.confidence || "Проверьте применимость к автомобилю."),
+    d.ru === "partial" && "Русская версия может быть неполной.",
+    d.review &&
+      "Числовые данные версий различаются. Сверьте значения и единицы.",
+    r.meta.graphicOnly && "В этой версии доступна только графика.",
+    r.meta.summaryOnly && "Доступна только карточка кампании.",
+    ((auto && r.translation) || r.html).includes('class="unresolved"') &&
+      "У части ссылок нет однозначной цели.",
+  ].filter(Boolean);
+}
 async function view(id, h = "", auto = true, record = true, anchor = "") {
   const d = map.get(id);
   if (!d) throw Error("Нет документа " + id);
@@ -627,6 +648,8 @@ async function view(id, h = "", auto = true, record = true, anchor = "") {
     p,
   );
   el("h2", auto ? title(d) : d.title, p);
+  for (const note of warnings(d, r, auto))
+    el("p", note, p).className = "notice";
   if (isPart(d)) details(p, d, r, token);
   else {
     const frag = body((auto && r.translation) || r.html);
@@ -801,7 +824,8 @@ async function preview(req, h = "", auto = true) {
     };
     if (has("metadata"))
       Object.assign(data, {
-        title: title(d),
+        warnings: warnings(d, r, auto),
+        title: auto ? title(d) : d.title,
         kind: d.kind,
         oem: d.oem,
         rows: r.meta.rows,
@@ -812,7 +836,10 @@ async function preview(req, h = "", auto = true) {
     if (has("text"))
       files["document.md"] = strToU8(
         "# " +
-          (has("metadata") ? title(d) : id) +
+          (has("metadata") ? (auto ? title(d) : d.title) : id) +
+          (warnings(d, r, auto).length
+            ? "\n\n> " + warnings(d, r, auto).join(" ")
+            : "") +
           "\n\n" +
           info.id +
           " / " +
